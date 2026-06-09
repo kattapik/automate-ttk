@@ -1,0 +1,14 @@
+node_modules/
+.edge-profile/
+.env
+.env.local
+*.log
+npm-debug.log*
+
+# Playwright
+playwright-report/
+test-results/
+
+# OS
+.DS_Store
+Thumbs.db
