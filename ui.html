@@ -114,7 +114,7 @@ hr { border: none; border-top: 1px solid #3b3023; margin: 28px 0 20px }
     <div class="statbox red" id="qs-blocked"><div class="num">0</div><div class="lbl">Blocked</div></div>
   </div>
   <table class="tab-table" id="tabTable">
-    <thead><tr><th>#</th><th>สถานะ</th><th>คิว</th><th>ข้างหน้า</th><th>อัพเดท</th><th>อีเวนต์</th></tr></thead>
+    <thead><tr><th>#</th><th>สถานะ</th><th>คิว</th><th>Queue ID</th><th>ข้างหน้า</th><th>อัพเดท</th><th>อีเวนต์</th></tr></thead>
     <tbody></tbody>
   </table>
   <div class="log-box" id="queueLog"></div>
@@ -244,7 +244,7 @@ function upsertTab(d) {
   if (!row) {
     row = document.createElement('tr');
     row.id = 'tr-' + d.id;
-    row.innerHTML = '<td></td><td><span class="st"></span></td><td></td><td></td><td></td><td style="font-size:11px;color:#666;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></td>';
+    row.innerHTML = '<td></td><td><span class="st"></span></td><td></td><td style="font-size:10px;color:#888;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></td><td></td><td></td><td style="font-size:11px;color:#666;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></td>';
     tabBody.appendChild(row);
   }
   const cells = row.children;
@@ -254,9 +254,10 @@ function upsertTab(d) {
   st.textContent = icons[d.status] || d.status;
   st.className = 'st ' + (d.status || '');
   cells[2].textContent = d.queueNum || '-';
-  cells[3].textContent = d.ahead || '-';
-  cells[4].textContent = d.updated || '-';
-  cells[5].textContent = d.eventName || d.title?.substring(0, 60) || '';
+  cells[3].textContent = (d.queueId && d.queueId !== '00000000-0000-0000-0000-000000000000') ? d.queueId.split('-')[0] + '…' : '-';
+  cells[4].textContent = d.ahead || '-';
+  cells[5].textContent = d.updated || '-';
+  cells[6].textContent = d.eventName || d.title?.substring(0, 60) || '';
   updateStats();
 }
 

@@ -139,6 +139,7 @@ const server = http.createServer((req, res) => {
                   ahead: document.getElementById('MainPart_lbUsersInLineAheadOfYou')?.innerText || '',
                   updated: document.getElementById('MainPart_lbLastUpdateTimeText')?.innerText || '',
                   eventName: document.getElementById('headertext')?.innerText?.trim() || '',
+                  queueId: document.getElementById('hlLinkToQueueTicket2')?.innerText?.trim() || '',
                 };
               });
               if (!st) continue;
@@ -165,7 +166,7 @@ const server = http.createServer((req, res) => {
                 id: tab.id, status: ns,
                 queueNum: st.qNum, ahead: st.ahead, updated: st.updated,
                 title: st.title.substring(0, 60), url: st.url.substring(0, 120),
-                eventName: st.eventName, ts: ts()
+                eventName: st.eventName, queueId: st.queueId, ts: ts()
               }, 'tab');
 
               if (ns === 'yesplease') {
