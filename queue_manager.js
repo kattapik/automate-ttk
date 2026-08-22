@@ -1,9 +1,10 @@
+require('./env');
 const { chromium } = require('playwright');
 
-const CDP_URL = 'http://127.0.0.1:9222';
-const QUEUE_URL = 'https://wait.thaiticketmajor.com/view?c=ticketmasterasia&e=th163869793e1b29961e&ver=v3-php-3.7.5&cver=-1&man=unspecified&t=https%3A%2F%2Fgatekeeper.thaiticketmajor.com%2Finflow%2Fv2%2F%3Fqid%3Dth163869793e1b29961e';
-const NUM_TABS = parseInt(process.argv[2]) || 5;
-const POLL_MS = 2000;
+const CDP_URL = process.env.CDP_URL || 'http://127.0.0.1:9222';
+const QUEUE_URL = process.env.QUEUE_URL || 'https://wait.thaiticketmajor.com/view?c=ticketmasterasia&e=th163869793e1b29961e&ver=v3-php-3.7.5&cver=-1&man=unspecified&t=https%3A%2F%2Fgatekeeper.thaiticketmajor.com%2Finflow%2Fv2%2F%3Fqid%3Dth163869793e1b29961e';
+const NUM_TABS = parseInt(process.argv[2]) || parseInt(process.env.NUM_TABS) || 5;
+const POLL_MS = parseInt(process.env.POLL_MS) || 2000;
 
 const tabs = [];
 let running = true;

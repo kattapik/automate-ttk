@@ -59,8 +59,11 @@ hr { border: none; border-top: 1px solid #3b3023; margin: 28px 0 20px }
 .tab-table .st.redirected { background: #0a2a1a; color: #4ade80; font-weight: 800 }
 .tab-table .st.blocked { background: #3a1010; color: #f87171 }
 .tab-table .st.closed { background: #1a1010; color: #555 }
+.tab-table .st.challenge { background: #3a3010; color: #fbbf24; font-weight: 800 }
+.tab-table .st.prequeue { background: #1a2a3a; color: #60a5fa; font-weight: 800 }
 .tab-table .st.yesplease { background: #3a3010; color: #fbbf24; font-weight: 800 }
 .tab-table .st.stillhere { background: #1a2a3a; color: #60a5fa }
+@keyframes fadeOut { 0%{opacity:1} 100%{opacity:0} }
 </style>
 </head>
 <body>
@@ -84,12 +87,30 @@ hr { border: none; border-top: 1px solid #3b3023; margin: 28px 0 20px }
     <label for="nameInput">ชื่อบนบัตรลำดับที่ 1</label>
     <input type="text" id="nameInput" placeholder="Somchai Jaidee">
   </div>
+  <div class="field">
+    <label for="exceptInput">ยกเว้นโซน (ไม่สแกน)</label>
+    <input type="text" id="exceptInput" placeholder="เช่น E2P,E2Q หรือ E1D:E1G" value="e3c,e3b,e3a,e2d,e2c,e2b,e1c,e1b,w1q,w1r,w2s,w2t,w2u,e3t,e3s,e3r,e2u,e2t,e2s,e1r,e1q,w1b,w1c,w2b,w2c,w2d">
+  </div>
   <div class="options">
     <label><input type="checkbox" id="watchInput" checked> วนจนกว่าจะเจอ</label>
   </div>
   <div id="banner" class="banner">พร้อมทำงาน</div>
   <div class="log-box" id="log"></div>
   <div class="footer"><span class="dot" id="dot"></span> <span id="statusText">พร้อม</span></div>
+
+  <hr>
+  <div class="section-title">Zone Checker</div>
+  <div class="sub">วางลิงก์หน้า zones.php แล้ว CHECK เพื่อดูที่นั่งว่างทุกรอบ</div>
+  <div class="field">
+    <label for="zcUrlInput">Zones URL</label>
+    <div class="input-row">
+      <input type="url" id="zcUrlInput" placeholder="https://booking.thaiticketmajor.com/booking/3m/zones.php?query=...">
+      <button id="zcBtn">CHECK</button>
+    </div>
+  </div>
+  <div id="zcResults" style="margin-top:10px"></div>
+  <div class="log-box" id="zcLog"></div>
+  <div class="footer"><span class="dot" id="zcdot"></span> <span id="zcStatusText">พร้อม</span></div>
 
   <hr>
   <div class="section-title">Queue Manager</div>
@@ -106,6 +127,7 @@ hr { border: none; border-top: 1px solid #3b3023; margin: 28px 0 20px }
       <button id="queueStopBtn" style="background:#3a201c;color:#ffb4a8;border:1px solid #6d3329;display:none">STOP</button>
     </div>
   </div>
+  <div id="qAlert" class="banner" style="display:none;margin-bottom:10px;border-color:#fbbf24;color:#fff4df;background:#2a2008;font-size:15px;font-weight:700"></div>
   <div class="queuestats">
     <div class="statbox" id="qs-total"><div class="num">0</div><div class="lbl">ทั้งหมด</div></div>
     <div class="statbox blue" id="qs-queued"><div class="num">0</div><div class="lbl">ในคิว</div></div>
@@ -155,6 +177,7 @@ btn.addEventListener('click', () => {
   const url = input.value.trim();
   const zones = zoneInput.value.trim();
   const ticketName = nameInput.value.trim();
+  const except = exceptInput.value.trim();
   const watch = watchInput.checked ? '1' : '0';
   if (!url) return;
   setBusy(true);
@@ -162,7 +185,9 @@ btn.addEventListener('click', () => {
   banner.className = 'banner hot';
   banner.textContent = watch === '1' ? 'กำลังวนเช็ค - ถ้าเต็มหมดจะรีจนกว่าจะมีที่นั่งหลุด' : 'กำลังเช็คครั้งเดียว';
 
-  es = new EventSource('/book?url=' + encodeURIComponent(url) + '&zones=' + encodeURIComponent(zones) + '&name=' + encodeURIComponent(ticketName) + '&watch=' + watch);
+  let sseUrl = '/book?url=' + encodeURIComponent(url) + '&zones=' + encodeURIComponent(zones) + '&name=' + encodeURIComponent(ticketName) + '&watch=' + watch;
+  if (except) sseUrl += '&except=' + encodeURIComponent(except);
+  es = new EventSource(sseUrl);
   let lastLine = '';
 
   es.onmessage = e => {
@@ -197,6 +222,60 @@ input.addEventListener('keydown', e => { if (e.key === 'Enter') btn.click(); });
 zoneInput.addEventListener('keydown', e => { if (e.key === 'Enter') btn.click(); });
 nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') btn.click(); });
 
+// ---- zone checker section ----
+const zcBtn = document.getElementById('zcBtn');
+const zcUrl = document.getElementById('zcUrlInput');
+const zcLog = document.getElementById('zcLog');
+const zcResults = document.getElementById('zcResults');
+const zcdot = document.getElementById('zcdot');
+const zcStatus = document.getElementById('zcStatusText');
+let zcEs = null;
+
+zcBtn.addEventListener('click', () => {
+  const url = zcUrl.value.trim();
+  if (!url) return;
+  zcBtn.disabled = true; zcdot.className = 'dot run'; zcStatus.textContent = 'กำลังเช็ค...';
+  zcLog.innerHTML = ''; zcResults.innerHTML = '';
+  zcEs = new EventSource('/check-avail?url=' + encodeURIComponent(url));
+
+  zcEs.addEventListener('log', e => {
+    const d = JSON.parse(e.data);
+    append(zcLog, (d.ts||'') + ' ' + (d.msg||''), 'i');
+  });
+
+  zcEs.addEventListener('round', e => {
+    const d = JSON.parse(e.data);
+    append(zcLog, (d.ts||'') + ' ' + d.msg, 'o');
+    const sec = document.createElement('div');
+    sec.style.cssText = 'margin:8px 0;background:#0b0a08;border:1px solid #33291e;border-radius:12px;padding:10px';
+    sec.innerHTML = '<div style="font-size:14px;font-weight:700;color:#ffd089;margin-bottom:4px">' + d.round + '</div>'
+      + '<div style="font-size:12px;color:#8f8069;margin-bottom:6px">' + d.total + ' ที่นั่งว่าง</div>';
+    if (d.avail && d.avail.length) {
+      const t = document.createElement('table');
+      t.style.cssText = 'width:100%;font-size:12px;border-collapse:collapse';
+      t.innerHTML = '<tr style="color:#8f8069"><th style="text-align:left;padding:2px 6px">โซน</th><th style="text-align:right;padding:2px 6px">ที่นั่ง</th></tr>';
+      for (const z of d.avail) {
+        const r = t.insertRow();
+        r.innerHTML = '<td style="padding:2px 6px;color:#fff4df">' + z.zone + '</td>'
+          + '<td style="padding:2px 6px;text-align:right;color:#4ade80">' + z.seats + '</td>';
+      }
+      sec.appendChild(t);
+    } else {
+      sec.innerHTML += '<div style="font-size:12px;color:#555">ไม่มีที่นั่งว่าง</div>';
+    }
+    zcResults.appendChild(sec);
+  });
+
+  zcEs.addEventListener('done', () => {
+    zcBtn.disabled = false; zcdot.className = 'dot ok'; zcStatus.textContent = 'เสร็จ';
+    zcEs.close(); zcEs = null;
+  });
+
+  zcEs.onerror = () => { if (zcEs) zcEs.close(); };
+});
+
+zcUrl.addEventListener('keydown', e => { if (e.key === 'Enter') zcBtn.click(); });
+
 // ---- queue section ----
 const tabsInput = document.getElementById('tabsInput');
 const qBtn = document.getElementById('queueBtn');
@@ -225,8 +304,8 @@ function setQBusy(y) {
 function updateStats() {
   let queued=0, ready=0, pass=0, blocked=0;
   for (const d of Object.values(tabData)) {
-    if (d.status === 'queued' || d.status === 'stillhere') queued++;
-    else if (d.status === 'yesplease' || d.status === 'ready') ready++;
+    if (d.status === 'queued' || d.status === 'stillhere' || d.status === 'prequeue') queued++;
+    else if (d.status === 'yesplease' || d.status === 'ready' || d.status === 'challenge') ready++;
     else if (d.status === 'redirected') pass++;
     else if (d.status === 'blocked') blocked++;
   }
@@ -236,6 +315,35 @@ function updateStats() {
   stats.ready.textContent = ready;
   stats.pass.textContent = pass;
   stats.blocked.textContent = blocked;
+}
+
+function beepNow() {
+  try {
+    const audio = new AudioContext();
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    gain.gain.value = 0.08;
+    osc.connect(gain).connect(audio.destination);
+    osc.start();
+    osc.stop(audio.currentTime + 0.25);
+    osc.onended = () => audio.close();
+  } catch(e) {}
+  const c = document.createElement('div');
+  c.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(243,179,79,.08);pointer-events:none;z-index:999;animation:fadeOut 1s forwards';
+  c.id = 'qflash';
+  document.body.appendChild(c);
+  setTimeout(() => c.remove(), 1000);
+}
+
+function sortTable() {
+  const rows = Array.from(tabBody.querySelectorAll('tr'));
+  const rank = { redirected:0, yesplease:1, challenge:2, stillhere:3, queued:4, prequeue:5, waiting:6, opening:7, blocked:8, closed:9 };
+  rows.sort((a,b) => {
+    const sa = tabData[a.id.replace('tr-','')]?.status || '';
+    const sb = tabData[b.id.replace('tr-','')]?.status || '';
+    return (rank[sa] ?? 9) - (rank[sb] ?? 9);
+  });
+  rows.forEach(r => tabBody.appendChild(r));
 }
 
 function upsertTab(d) {
@@ -250,7 +358,7 @@ function upsertTab(d) {
   const cells = row.children;
   cells[0].textContent = '#' + d.id;
   const st = cells[1].firstElementChild;
-  const icons = { blocked:'BLOCK', yesplease:'!YES!', stillhere:'KEEP', queued:'QUEUE', waiting:'WAIT', closed:'CLOSE', opening:'OPEN', redirected:'!PASS!' };
+  const icons = { blocked:'BLOCK', challenge:'JOIN', prequeue:'WAITROOM', yesplease:'!YES!', stillhere:'KEEP', queued:'QUEUE', waiting:'WAIT', closed:'CLOSE', opening:'OPEN', redirected:'!PASS!' };
   st.textContent = icons[d.status] || d.status;
   st.className = 'st ' + (d.status || '');
   cells[2].textContent = d.queueNum || '-';
@@ -282,6 +390,26 @@ qBtn.addEventListener('click', () => {
   qes.addEventListener('tab', e => {
     const d = JSON.parse(e.data);
     if (d.id) upsertTab(d);
+    sortTable();
+  });
+
+  qes.addEventListener('alert', e => {
+    const d = JSON.parse(e.data);
+    const alert = document.getElementById('qAlert');
+    alert.style.display = 'block';
+    alert.textContent = d.msg;
+    alert.style.borderColor = d.url ? '#4ade80' : '#fbbf24';
+    alert.style.background = d.url ? '#081a0b' : '#2a2008';
+    alert.scrollIntoView({ behavior: 'smooth' });
+    beepNow();
+    if (d.url) {
+      const row = document.getElementById('tr-' + d.id);
+      if (row) {
+        row.style.background = '#0a2a0a';
+        row.style.border = '2px solid #4ade80';
+        row.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
   });
 
   qes.addEventListener('done', () => {
@@ -289,7 +417,13 @@ qBtn.addEventListener('click', () => {
     qes.close(); qes = null;
   });
 
-  qes.onerror = () => { if (qes) qes.close(); };
+  qes.onerror = () => {
+    if (qes) qes.close();
+    qes = null;
+    setQBusy(false);
+    qdot.className = 'dot err';
+    qstatusText.textContent = 'หลุดการเชื่อมต่อ';
+  };
 });
 
 qStopBtn.addEventListener('click', () => {

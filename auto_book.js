@@ -1,3 +1,4 @@
+require('./env');
 const { chromium } = require('playwright');
 
 const rawArgs = process.argv.slice(2);
@@ -7,9 +8,11 @@ const ZONE_SPEC = rawArgs.find((a, i) => i > 0 && !a.startsWith('--')) || '';
 const WATCH = rawArgs.includes('--watch');
 const nameArgIndex = rawArgs.indexOf('--name');
 const TICKET_NAME = nameArgIndex >= 0 ? (rawArgs[nameArgIndex + 1] || '').trim() : '';
-const RETRY_MS = 120;
+const exceptArgIndex = rawArgs.indexOf('--except');
+const EXCEPT_SPEC = exceptArgIndex >= 0 ? (rawArgs[exceptArgIndex + 1] || '').trim() : '';
+const RETRY_MS = parseInt(process.env.RETRY_MS) || 120;
 const SCAN_BATCH_SIZE = 16;
-const SEATS_WANTED = 1;
+const SEATS_WANTED = parseInt(process.env.SEATS_WANTED) || 1;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const cssId = id => '#' + String(id).replace(/([ #;?%&,.+*~\':"!^$[\]()=>|/@])/g, '\\$1');
@@ -39,6 +42,13 @@ function filterZones(allZones, spec) {
   }
 
   return selected;
+}
+
+function exceptZones(allZones, spec) {
+  if (!spec || !spec.trim()) return allZones;
+  const except = spec.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+  if (!except.length) return allZones;
+  return allZones.filter(z => !except.includes(z.toUpperCase()));
 }
 
 async function createWindowPage(browser, ctx) {
@@ -186,7 +196,7 @@ async function fillRegistrationName(page, fullName) {
 }
 
 async function main() {
-  const browser = await chromium.connectOverCDP('http://127.0.0.1:9222', { timeout: 10000 }).catch(() => {
+  const browser = await chromium.connectOverCDP(process.env.CDP_URL || 'http://127.0.0.1:9222', { timeout: 10000 }).catch(() => {
     console.error('✗ Edge CDP not available. Start Edge with --remote-debugging-port=9222'); process.exit(1);
   });
   const ctx = browser.contexts()[0];
@@ -240,6 +250,10 @@ async function main() {
         console.log('  Zone filter matched nothing - using all zones');
         zoneList = pd.zones;
       }
+      const beforeExcept = zoneList.length;
+      zoneList = exceptZones(zoneList, EXCEPT_SPEC);
+      if (EXCEPT_SPEC && zoneList.length !== beforeExcept)
+        console.log(`  Excluded ${beforeExcept - zoneList.length} zones`);
       if (initialZone && zoneList.includes(initialZone))
         zoneList = [initialZone, ...zoneList.filter(z => z !== initialZone)];
 
