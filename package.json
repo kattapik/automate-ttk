@@ -2,18 +2,38 @@
   "name": "bts-arirang",
   "version": "1.0.0",
   "description": "",
-  "main": "bruteforce.js",
+  "main": "server.js",
   "directories": {
     "doc": "docs"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "vitest run",
+    "build": "tsc && tsc -p tsconfig.client.json && vite build",
+    "start": "node server.js",
+    "dev": "vite",
+    "benchmark": "node tests/benchmark.cjs"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "playwright": "^1.60.0"
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.12.8",
+    "lucide-react": "^1.88.0",
+    "playwright": "^1.60.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

@@ -7,7 +7,7 @@
 
 ## ต้องมีก่อน
 
-- Node.js 20.12+ (ใช้ `process.loadEnvFile` ของ Node เอง)
+- Node.js 22.12+ (ใช้ `process.loadEnvFile` ของ Node เอง)
 - Microsoft Edge หรือ Chrome
 - login เว็บ TTM ไว้ใน browser profile ที่จะใช้
 
@@ -27,7 +27,7 @@
    run.bat
    ```
 
-   (หรือ `npm install` แล้ว `node server.js`)
+   (หรือ `npm ci` แล้ว `npm run build` และ `npm start`)
 
 3. เปิด <http://localhost:3456>
 
@@ -46,7 +46,7 @@
 - **Name** — ชื่อสำหรับกรอกหน้าลงทะเบียนผู้ถือบัตร (ถ้ารอบนั้นบังคับ)
 - **Watch** — ถ้ายังไม่มีที่นั่ง ให้วนหาซ้ำเรื่อย ๆ แทนการหยุด
 
-## รันจาก command line
+## รันจาก command line (หลัง npm run build)
 
 ```bash
 node auto_book.js "<zones.php URL>" [zones] [--except E1A,E1B] [--name "ชื่อ นามสกุล"] [--watch]
@@ -67,26 +67,35 @@ cp .env.example .env
 | `CDP_URL` | `http://127.0.0.1:9222` | ที่อยู่ remote debugging ของ browser |
 | `QUEUE_URL` | (URL งานตัวอย่าง) | ห้องรอคิว default ของแท็บ Queue |
 | `NUM_TABS` | `5` | จำนวนแท็บของ `queue_manager.js` |
-| `POLL_MS` | `2000` | ความถี่ในการอ่านสถานะคิว |
+| `POLL_MS` | `15000` | รอบสำรองอ่านสถานะคิว (มิลลิวินาที) |
 | `RETRY_MS` | `120` | หน่วงระหว่างรอบสแกนที่นั่ง |
 | `SEATS_WANTED` | `1` | จำนวนที่นั่งที่ต้องการ |
 
 `.env` ถูก gitignore ไว้แล้ว
 
-## ไฟล์ในโปรเจกต์
+## ## การใช้งานคิว
 
-```
-server.js         HTTP + SSE server, endpoint /book /queue /check-avail
-ui.html           หน้าเว็บทั้งหมด (ไฟล์เดียว ไม่มี build step)
-auto_book.js      ตรรกะหาและเลือกที่นั่ง (รันเป็น child process)
-queue_manager.js  เฝ้าคิวแบบ standalone
-env.js            โหลด .env
-run.bat           ตรวจ node → npm install → start server
-```
+- หน้าเว็บใช้ React และ Fastify บนพอร์ตเดียวกัน เปิดหน้าใหม่หรือรีเฟรชได้โดยงานคิวยังอยู่ตราบใดที่เซิร์ฟเวอร์ยังทำงาน
+- พักเพื่อหยุดการติดตามชั่วคราว กดทำต่อเพื่ออ่านสถานะใหม่ หยุดเพื่อเลิกติดตามโดยเก็บหน้าเดิม และปิดแท็บเพื่อปิดเฉพาะ context ของงานนั้น
+- รวมทุกงานที่ยังไม่สั่งปิดได้ 20 แท็บ งานที่หยุดแล้วต้องกดปิดแท็บเพื่อคืนโควตา ข้อมูลอยู่ในหน่วยความจำ ไม่มีการกู้คืนหลังปิดเซิร์ฟเวอร์
+- ระบบรอให้ผู้ใช้จัดการ CAPTCHA เอง ใช้เฉพาะจำนวนแท็บและการทำงานอัตโนมัติที่ผู้จัดงานอนุญาต
+- การเช็กโซนและจองยังใช้ SSE เดิม การปิดหน้า Dashboard อาจหยุดสองงานนี้
 
-## ปัญหาที่เจอบ่อย
+## การพัฒนา
+
+- `src/client` คือ React dashboard ส่วน `src/server` คือ Fastify, job manager และ SSE
+- `src/engine` ใช้ร่วมกันระหว่าง CLI และเว็บ ส่วน `src/shared` เก็บ TypeScript contracts
+- `npm run build` ตรวจ types และสร้าง dist จากนั้น `npm start` ให้บริการบน loopback เท่านั้น
+- ระหว่างแก้ UI รัน `npm run dev` ในอีก terminal เพื่อใช้ Vite proxy ไปที่พอร์ต 3456
+- `npm test` ทดสอบ API และการเฝ้าคิวผ่าน localhost โดยใช้ Edge หรือ Chromium ในเครื่อง
+- `npm run benchmark -- --mode api --tabs 1,3,5 --duration 15` วัดกับเว็บจำลองในเครื่องเท่านั้น เวลาเป็นวินาที
+- `POST /api/jobs` รับ JSON `{ "url": "...", "tabs": 3 }` และสร้างงานหนึ่งครั้ง ใช้ `GET /api/jobs` หรือ `GET /api/jobs/:id` อ่านสถานะ
+- `GET /api/events` ส่ง snapshot ชื่อ job และข้อความ alert ส่วน `POST /api/jobs/:id/{pause,resume,stop,close}` ควบคุมงาน
+- `GET /api/metrics` รายงาน CPU และ RSS ของ Node.js พร้อมความหน่วง event loop ตัวเลขไม่รวม Edge
+
+ปัญหาที่เจอบ่อย
 
 - **`Edge CDP not available`** — ยังไม่ได้เปิด browser ด้วย `--remote-debugging-port=9222` หรือมี Edge เดิมค้างอยู่ (ปิดให้หมดก่อน)
 - **`NOT_LOGGED_IN`** — profile ที่เปิดยังไม่ได้ login TTM
 - **`CLOSE_SALE`** — รอบนั้นปิดขายแล้ว
-- **`มีงานอื่นกำลังทำงานอยู่`** — มี job ค้าง ให้ refresh หน้าเว็บ (รันได้ทีละ job)
+- **`มีงานอื่นกำลังทำงานอยู่`** — รอให้งานจองเดิมเสร็จ หรือหยุดจากหน้าที่เริ่มจอง
